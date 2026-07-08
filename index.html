@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGE - Sistema de Gestão de Estoque</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-accent: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --sidebar-width: 260px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* --- TELA DE LOGIN (ESTILO ISOLADO) --- */
+        #login-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: var(--bg-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .login-card {
+            background-color: var(--bg-secondary);
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid var(--bg-accent);
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .login-header i {
+            font-size: 3rem;
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+        }
+
+        /* --- ESTRUTURA PRINCIPAL --- */
+        #app-container {
+            display: none; /* Oculto até o login */
+            width: 100%;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-secondary);
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            border-right: 1px solid var(--bg-accent);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-brand {
+            padding: 1.5rem;
+            font-size: 1.25rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--bg-accent);
+            color: var(--accent-color);
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 1rem 0;
+            flex-grow: 1;
+        }
+
+        .sidebar-item a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.85rem 1.5rem;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .sidebar-item a:hover, .sidebar-item.active a {
+            color: var(--text-main);
+            background-color: var(--bg-accent);
+            border-left: 4px solid var(--accent-color);
+        }
+
+        .logout-btn {
+            border-top: 1px solid var(--bg-accent);
+        }
+
+        /* Conteúdo Principal */
+        main {
+            margin-left: var(--sidebar-width);
+            padding: 2rem;
+            width: calc(100% - var(--sidebar-width));
+        }
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 {
+            margin-bottom: 1.5rem;
+            font-size: 1.75rem;
+            border-bottom: 2px solid var(--bg-accent);
+            padding-bottom: 0.5rem;
+        }
+
+        /* --- COMPONENTES DE FORMULÁRIO --- */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--bg-primary);
+            border: 1px solid var(--bg-accent);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .btn {
+            background-color: var(--accent-color);
+            color: var(--text-main);
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            background-color: var(--bg-secondary);
+            padding: 2rem;
+            border-radius: 8px;
+            border: 1px solid var(--bg-accent);
+        }
+
+        .form-footer {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 1rem;
+        }
+
+        .form-footer .btn {
+            width: auto;
+            min-width: 150px;
+        }
+
+        /* --- DASHBOARD --- */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background-color: var(--bg-secondary);
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--bg-accent);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .metric-info h3 {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-info p {
+            font-size: 1.75rem;
+            font-weight: bold;
+        }
+
+        .metric-icon {
+            font-size: 2.5rem;
+            opacity: 0.3;
+        }
+
+        .chart-container {
+            background-color: var(--bg-secondary);
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--bg-accent);
+            margin-top: 1.5rem;
+            height: 350px;
+        }
+
+        /* --- TABELAS --- */
+        .table-container {
+            background-color: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--bg-accent);
+            overflow-x: auto;
+            margin-top: 1.5rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--bg-accent);
+        }
+
+        th {
+            background-color: rgba(0,0,0,0.2);
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .badge-success { background-color: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .badge-danger { background-color: rgba(239, 68, 68, 0.2); color: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <div id="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <i class="fa-solid from fa-boxes-stacked"></i>
+                <h2>Nome a definir</h2>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Entre com suas credenciais de acesso</p>
+            </div>
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label for="login-username">Usuário</label>
+                    <input type="text" id="login-username" class="form-control" required value="admin">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Senha</label>
+                    <input type="password" id="login-password" class="form-control" required value="123456">
+                </div>
+                <button type="submit" class="btn">Acessar Sistema</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="app-container">
+        <sidebar>
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-boxes-stacked"></i> A definir
+            </div>
+            <ul class="sidebar-menu">
+                <li class="sidebar-item active" data-screen="dashboard"><a onclick="switchScreen('dashboard')"><i class="fa-solid fa-chart-pie"></i> Dashboard</a></li>
+                <li class="sidebar-item" data-screen="cad-produto"><a onclick="switchScreen('cad-produto')"><i class="fa-solid fa-box"></i> Cadastrar Produto</a></li>
+                <li class="sidebar-item" data-screen="cad-fornecedor"><a onclick="switchScreen('cad-fornecedor')"><i class="fa-solid fa-truck"></i> Cadastrar Fornecedor</a></li>
+                <li class="sidebar-item" data-screen="cad-usuario"><a onclick="switchScreen('cad-usuario')"><i class="fa-solid fa-user-plus"></i> Cadastrar Usuário</a></li>
+                <li class="sidebar-item" data-screen="ent-produto"><a onclick="switchScreen('ent-produto')"><i class="fa-solid fa-circle-arrow-down"></i> Entrada de Estoque</a></li>
+                <li class="sidebar-item" data-screen="sai-produto"><a onclick="switchScreen('sai-produto')"><i class="fa-solid fa-circle-arrow-up"></i> Saída de Estoque</a></li>
+            </ul>
+            <div class="sidebar-item logout-btn">
+                <a onclick="handleLogout()"><i class="fa-solid fa-right-from-bracket"></i> Sair</a>
+            </div>
+        </sidebar>
+
+        <main>
+            
+            <div id="screen-dashboard" class="screen active">
+                <h2>Dashboard de Estoque</h2>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-info">
+                            <h3>Total de Itens</h3>
+                            <p id="metric-total-items">0</p>
+                        </div>
+                        <i class="fa-solid fa-box metric-icon" style="color: var(--accent-color)"></i>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-info">
+                            <h3>Valor Total</h3>
+                            <p id="metric-total-value">R$ 0,00</p>
+                        </div>
+                        <i class="fa-solid fa-dollar-sign metric-icon" style="color: var(--success)"></i>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-info">
+                            <h3>Alertas de Estoque Mín.</h3>
+                            <p id="metric-low-stock" style="color: var(--danger)">0</p>
+                        </div>
+                        <i class="fa-solid fa-triangle-exclamation metric-icon" style="color: var(--danger)"></i>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="stockChart"></canvas>
+                </div>
+
+                <h3 style="margin-top: 2rem; margin-bottom: 0.5rem;">Movimentações Recentes</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Data/Hora</th>
+                                <th>Produto</th>
+                                <th>Tipo</th>
+                                <th>Quantidade</th>
+                                <th>Responsável</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-recent-activities">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="screen-cad-produto" class="screen">
+                <h2>Cadastro de Produto</h2>
+                <form id="form-produto" onsubmit="saveProduct(event)" class="form-grid">
+                    <div class="form-group">
+                        <label>Nome do Produto</label>
+                        <input type="text" id="p-nome" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Código de Barras / SKU</label>
+                        <input type="text" id="p-sku" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Fornecedor Padrão</label>
+                        <select id="p-fornecedor" class="form-control" required>
+                            </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Preço de Custo (R$)</label>
+                        <input type="number" step="0.01" id="p-preco" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Estoque Mínimo Alerta</label>
+                        <input type="number" id="p-min" class="form-control" required value="5">
+                    </div>
+                    <div class="form-footer">
+                        <button type="submit" class="btn"><i class="fa-solid fa-floppy-disk"></i> Salvar Produto</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="screen-cad-fornecedor" class="screen">
+                <h2>Cadastro de Fornecedor</h2>
+                <form id="form-fornecedor" onsubmit="saveSupplier(event)" class="form-grid">
+                    <div class="form-group">
+                        <label>Razão Social / Nome</label>
+                        <input type="text" id="f-nome" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>CNPJ / CPF</label>
+                        <input type="text" id="f-documento" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Telefone de Contato</label>
+                        <input type="tel" id="f-telefone" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>E-mail</label>
+                        <input type="email" id="f-email" class="form-control">
+                    </div>
+                    <div class="form-footer">
+                        <button type="submit" class="btn"><i class="fa-solid fa-floppy-disk"></i> Salvar Fornecedor</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="screen-cad-usuario" class="screen">
+                <h2>Cadastro de Usuário</h2>
+                <form id="form-usuario" onsubmit="saveUser(event)" class="form-grid">
+                    <div class="form-group">
+                        <label>Nome Completo</label>
+                        <input type="text" id="u-nome" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nome de Usuário (Login)</label>
+                        <input type="text" id="u-username" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Perfil de Acesso</label>
+                        <select id="u-perfil" class="form-control">
+                            <option value="Operador">Operador</option>
+                            <option value="Administrador">Administrador</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Senha de Acesso</label>
+                        <input type="password" id="u-senha" class="form-control" required>
+                    </div>
+                    <div class="form-footer">
+                        <button type="submit" class="btn"><i class="fa-solid fa-user-plus"></i> Registrar Usuário</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="screen-ent-produto" class="screen">
+                <h2>Entrada de Produto (Aumento de Estoque)</h2>
+                <form id="form-entrada" onsubmit="handleStockInput(event)" class="form-grid">
+                    <div class="form-group">
+                        <label>Selecionar Produto</label>
+                        <select id="ent-produto-select" class="form-control" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Quantidade de Entrada</label>
+                        <input type="number" id="ent-qtd" class="form-control" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Custo Unitário da Nota (R$)</label>
+                        <input type="number" step="0.01" id="ent-custo" class="form-control" required>
+                    </div>
+                    <div class="form-footer">
+                        <button type="submit" class="btn" style="background-color: var(--success);"><i class="fa-solid fa-square-plus"></i> Processar Entrada</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="screen-sai-produto" class="screen">
+                <h2>Saída de Produto (Baixa de Estoque)</h2>
+                <form id="form-saida" onsubmit="handleStockOutput(event)" class="form-grid">
+                    <div class="form-group">
+                        <label>Selecionar Produto</label>
+                        <select id="sai-produto-select" class="form-control" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Quantidade de Saída</label>
+                        <input type="number" id="sai-qtd" class="form-control" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Motivo da Saída</label>
+                        <select id="sai-motivo" class="form-control">
+                            <option value="Venda">Venda</option>
+                            <option value="Avaria / Perda">Avaria / Perda</option>
+                            <option value="Uso Interno">Uso Interno</option>
+                        </select>
+                    </div>
+                    <div class="form-footer">
+                        <button type="submit" class="btn" style="background-color: var(--danger);"><i class="fa-solid fa-square-minus"></i> Processar Saída</button>
+                    </div>
+                </form>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // Banco de Dados em Memória baseado no LocalStorage (Mock Data Inicial Integrada)
+        const db = {
+            get: (key) => JSON.parse(localStorage.getItem(`sge_${key}`)) || [],
+            set: (key, data) => localStorage.setItem(`sge_${key}`, JSON.stringify(data))
+        };
+
+        let currentUser = null;
+        let stockChartInstance = null;
+
+        // Inicialização de Dados Básicos para Demonstração Inicial Completa
+        window.addEventListener('DOMContentLoaded', () => {
+            if (db.get('fornecedores').length === 0) {
+                db.set('fornecedores', [
+                    { id: 1, nome: 'Distribuidora Alfa Ltda', documento: '00.000.000/0001-00' },
+                    { id: 2, nome: 'Importadora Global Tech', documento: '11.111.111/0001-11' }
+                ]);
+            }
+            if (db.get('produtos').length === 0) {
+                db.set('produtos', [
+                    { id: 1, nome: 'Teclado Mecânico RGB', sku: 'TEC-001', fornecedor: 'Distribuidora Alfa Ltda', preco: 150.00, estoque: 25, min: 10 },
+                    { id: 2, nome: 'Mouse Gamer Wireless', sku: 'MOU-002', fornecedor: 'Importadora Global Tech', preco: 89.90, estoque: 4, min: 8 },
+                    { id: 3, nome: 'Monitor UltraWide 29"', sku: 'MON-003', fornecedor: 'Importadora Global Tech', preco: 1200.00, estoque: 12, min: 5 }
+                ]);
+            }
+            populateSelects();
+            updateDashboardMetrics();
+        });
+
+        // Controle de Fluxo de Telas / Roteamento
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+            
+            document.getElementById(`screen-${screenId}`).classList.add('active');
+            const menuItem = document.querySelector(`[data-screen="${screenId}"]`);
+            if(menuItem) menuItem.classList.add('active');
+
+            if(screenId === 'dashboard') {
+                updateDashboardMetrics();
+            }
+            populateSelects();
+        }
+
+        // 1. Tela de Login
+        function handleLogin(e) {
+            e.preventDefault();
+            const userIn = document.getElementById('login-username').value;
+            // Mock simples de verificação
+            currentUser = userIn ? userIn : 'Administrador';
+            
+            document.getElementById('login-container').style.display = 'none';
+            document.getElementById('app-container').style.display = 'flex';
+            switchScreen('dashboard');
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-container').style.display = 'flex';
+            document.getElementById('login-form').reset();
+        }
+
+        // Alimentação dinâmica de seletores das telas
+        function populateSelects() {
+            const fornecedores = db.get('fornecedores');
+            const produtos = db.get('produtos');
+
+            // Select de Fornecedores dentro do Cadastro de Produto
+            const pFornecedorSelect = document.getElementById('p-fornecedor');
+            pFornecedorSelect.innerHTML = fornecedores.map(f => `<option value="${f.nome}">${f.nome}</option>`).join('');
+
+            // Select de Produtos nas telas de entrada e saída
+            const entSelect = document.getElementById('ent-produto-select');
+            const saiSelect = document.getElementById('sai-produto-select');
+            
+            const optionsProdutos = produtos.map(p => `<option value="${p.id}">${p.nome} (Sald: ${p.estoque})</option>`).join('');
+            entSelect.innerHTML = optionsProdutos;
+            saiSelect.innerHTML = optionsProdutos;
+        }
+
+        // 2. Tela de Cadastro de Produto
+        function saveProduct(e) {
+            e.preventDefault();
+            const produtos = db.get('produtos');
+            const newProd = {
+                id: Date.now(),
+                nome: document.getElementById('p-nome').value,
+                sku: document.getElementById('p-sku').value,
+                fornecedor: document.getElementById('p-fornecedor').value,
+                preco: parseFloat(document.getElementById('p-preco').value),
+                estoque: 0, // Inicia zerado, incrementado pela tela de entrada
+                min: parseInt(document.getElementById('p-min').value)
+            };
+            produtos.push(newProd);
+            db.set('produtos', produtos);
+            alert('Produto cadastrado com sucesso! Registre uma Entrada de Estoque para ajustar o saldo.');
+            document.getElementById('form-produto').reset();
+            switchScreen('dashboard');
+        }
+
+        // 3. Tela de Cadastro de Fornecedor
+        function saveSupplier(e) {
+            e.preventDefault();
+            const fornecedores = db.get('fornecedores');
+            const newForn = {
+                id: Date.now(),
+                nome: document.getElementById('f-nome').value,
+                documento: document.getElementById('f-documento').value,
+                telefone: document.getElementById('f-telefone').value,
+                email: document.getElementById('f-email').value
+            };
+            fornecedores.push(newForn);
+            db.set('fornecedores', fornecedores);
+            alert('Fornecedor salvo com sucesso!');
+            document.getElementById('form-fornecedor').reset();
+            populateSelects();
+        }
+
+        // 4. Tela de Cadastro de Usuário
+        function saveUser(e) {
+            e.preventDefault();
+            const usuarios = db.get('usuarios');
+            const newUser = {
+                id: Date.now(),
+                nome: document.getElementById('u-nome').value,
+                username: document.getElementById('u-username').value,
+                perfil: document.getElementById('u-perfil').value
+            };
+            usuarios.push(newUser);
+            db.set('usuarios', usuarios);
+            alert(`Usuário "${newUser.username}" criado com sucesso no perfil ${newUser.perfil}!`);
+            document.getElementById('form-usuario').reset();
+        }
+
+        // Registrar Log de Atividades/Movimentações
+        function logActivity(produtoNome, tipo, qtd) {
+            const logs = db.get('historico');
+            const novoLog = {
+                data: new Date().toLocaleString('pt-BR'),
+                produto: produtoNome,
+                tipo: tipo,
+                qtd: qtd,
+                user: currentUser || 'admin'
+            };
+            logs.unshift(novoLog); // Adiciona no início
+            db.set('historico', logs.slice(0, 50)); // Limita o histórico local a 50 logs
+        }
+
+        // 5. Tela de Entrada de Estoque
+        function handleStockInput(e) {
+            e.preventDefault();
+            const pId = parseInt(document.getElementById('ent-produto-select').value);
+            const qtd = parseInt(document.getElementById('ent-qtd').value);
+            const custo = parseFloat(document.getElementById('ent-custo').value);
+
+            let produtos = db.get('produtos');
+            let prod = produtos.find(p => p.id === pId);
+            
+            if(prod) {
+                prod.estoque += qtd;
+                prod.preco = custo; // Atualiza o preço baseado no último custo de aquisição
+                db.set('produtos', produtos);
+                logActivity(prod.nome, 'ENTRADA', qtd);
+                alert(`Entrada processada! Novo saldo de ${prod.nome}: ${prod.estoque}`);
+                document.getElementById('form-entrada').reset();
+                switchScreen('dashboard');
+            }
+        }
+
+        // 6. Tela de Saída de Estoque
+        function handleStockOutput(e) {
+            e.preventDefault();
+            const pId = parseInt(document.getElementById('sai-produto-select').value);
+            const qtd = parseInt(document.getElementById('sai-qtd').value);
+            const motivo = document.getElementById('sai-motivo').value;
+
+            let produtos = db.get('produtos');
+            let prod = produtos.find(p => p.id === pId);
+            
+            if(prod) {
+                if(prod.estoque < qtd) {
+                    alert('Saldo insuficiente para processar essa saída!');
+                    return;
+                }
+                prod.estoque -= qtd;
+                db.set('produtos', produtos);
+                logActivity(prod.nome, `SAÍDA (${motivo})`, qtd);
+                alert(`Baixa processada! Novo saldo de ${prod.nome}: ${prod.estoque}`);
+                document.getElementById('form-saida').reset();
+                switchScreen('dashboard');
+            }
+        }
+
+        // 7. Renderização e Atualização Dinâmica do Dashboard
+        function updateDashboardMetrics() {
+            const produtos = db.get('produtos');
+            const historico = db.get('historico');
+
+            // Métricas Cards
+            let totalItems = 0;
+            let totalValue = 0;
+            let lowStockCount = 0;
+
+            const labels = [];
+            const dataStock = [];
+            const barColors = [];
+
+            produtos.forEach(p => {
+                totalItems += p.estoque;
+                totalValue += (p.estoque * p.preco);
+                
+                if(p.estoque <= p.min) {
+                    lowStockCount++;
+                    barColors.push('#ef4444'); // Vermelho para estoque crítico
+                } else {
+                    barColors.push('#3b82f6'); // Azul padrão
+                }
+
+                labels.push(p.nome);
+                dataStock.push(p.estoque);
+            });
+
+            document.getElementById('metric-total-items').innerText = totalItems;
+            document.getElementById('metric-total-value').innerText = totalValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            document.getElementById('metric-low-stock').innerText = lowStockCount;
+
+            // Histórico Recente na Tabela
+            const tbody = document.getElementById('table-recent-activities');
+            if (historico.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhuma movimentação registrada.</td></tr>`;
+            } else {
+                tbody.innerHTML = historico.slice(0, 5).map(h => `
+                    <tr>
+                        <td>${h.data}</td>
+                        <td>${h.produto}</td>
+                        <td><span class="badge ${h.tipo.includes('ENTRADA') ? 'badge-success' : 'badge-danger'}">${h.tipo}</span></td>
+                        <td>${h.qtd} un</td>
+                        <td>${h.user}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Gráfico com Chart.js
+            const ctx = document.getElementById('stockChart').getContext('2d');
+            if (stockChartInstance) {
+                stockChartInstance.destroy(); // Destrói instância antiga para evitar sobreposição de hover
+            }
+
+            stockChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Quantidade em Estoque',
+                        data: dataStock,
+                        backgroundColor: barColors,
+                        borderWidth: 0,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: { display: true, text: 'Níveis Atuais de Estoque por Item', color: '#f8fafc' }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            grid: { color: '#334155' },
+                            ticks: { color: '#94a3b8' }
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
